@@ -62,10 +62,19 @@ export function createAgentRouter(options: AgentRouterOptions = {}): Router {
       });
       sendEvent(response, 'done', { conversationId });
     } catch (error) {
-      console.error(
-        'Agent request failed:',
-        error instanceof Error ? error.name : 'UnknownError',
-      );
+      const diagnostic =
+        error instanceof Error
+          ? {
+            name: error.name,
+            message: error.message.slice(0, 1000),
+            status:
+              typeof error === 'object' && error !== null && 'status' in error
+                ? error.status
+                : undefined,
+          }
+          : { name: 'UnknownError' };
+
+      console.error('Agent request failed:', diagnostic);
       const message =
         error instanceof ApiError
           ? error.message
