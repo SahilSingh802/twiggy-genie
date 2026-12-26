@@ -1,0 +1,773 @@
+[
+  {
+    "id": "column.public.Restaurant.description",
+    "label": "Add column \"description\" to \"Restaurant\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "description",
+        "table": "Restaurant"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"description\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "description"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"description\" on \"Restaurant\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"description\"",
+        "sql": "ALTER TABLE \"public\".\"Restaurant\" ADD COLUMN \"description\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"description\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "description"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"description\" on \"Restaurant\""
+        }
+      },
+      {
+        "description": "verify column \"description\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "description",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.dropNotNull.Restaurant.address",
+    "label": "Drop NOT NULL on \"Restaurant\".\"address\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "address",
+        "table": "Restaurant"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"address\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "address"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"address\" on \"Restaurant\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop NOT NULL on \"address\"",
+        "sql": "ALTER TABLE \"public\".\"Restaurant\" ALTER COLUMN \"address\" DROP NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"address\" is nullable",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "address",
+          "YES"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.Dish.jainFriendly",
+    "label": "Add column jainFriendly to Dish",
+    "summary": "Adds column jainFriendly to table Dish",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Dish"
+      }
+    },
+    "operationClass": "additive",
+    "precheck": [
+      {
+        "description": "ensure column \"jainFriendly\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Dish",
+          "jainFriendly"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"jainFriendly\" on \"Dish\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"jainFriendly\"",
+        "sql": "ALTER TABLE \"public\".\"Dish\" ADD COLUMN \"jainFriendly\" bool DEFAULT (false) NOT NULL"
+      },
+      {
+        "description": "drop temporary default from column \"jainFriendly\"",
+        "sql": "ALTER TABLE \"public\".\"Dish\" ALTER COLUMN \"jainFriendly\" DROP DEFAULT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"jainFriendly\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Dish",
+          "jainFriendly"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"jainFriendly\" on \"Dish\""
+        }
+      },
+      {
+        "description": "verify column \"jainFriendly\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Dish",
+          "jainFriendly",
+          "NO"
+        ]
+      },
+      {
+        "description": "verify column \"jainFriendly\" has no default after temporary default removal",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"column_default\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "public",
+          "Dish",
+          "jainFriendly"
+        ]
+      },
+      {
+        "description": "verify column \"jainFriendly\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Dish",
+          "jainFriendly",
+          "boolean"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.Dish.prepMinutes",
+    "label": "Add column prepMinutes to Dish",
+    "summary": "Adds column prepMinutes to table Dish",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Dish"
+      }
+    },
+    "operationClass": "additive",
+    "precheck": [
+      {
+        "description": "ensure column \"prepMinutes\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Dish",
+          "prepMinutes"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"prepMinutes\" on \"Dish\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"prepMinutes\"",
+        "sql": "ALTER TABLE \"public\".\"Dish\" ADD COLUMN \"prepMinutes\" int4 DEFAULT (0) NOT NULL"
+      },
+      {
+        "description": "drop temporary default from column \"prepMinutes\"",
+        "sql": "ALTER TABLE \"public\".\"Dish\" ALTER COLUMN \"prepMinutes\" DROP DEFAULT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"prepMinutes\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Dish",
+          "prepMinutes"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"prepMinutes\" on \"Dish\""
+        }
+      },
+      {
+        "description": "verify column \"prepMinutes\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Dish",
+          "prepMinutes",
+          "NO"
+        ]
+      },
+      {
+        "description": "verify column \"prepMinutes\" has no default after temporary default removal",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"column_default\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "public",
+          "Dish",
+          "prepMinutes"
+        ]
+      },
+      {
+        "description": "verify column \"prepMinutes\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Dish",
+          "prepMinutes",
+          "integer"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.Dish.spiceLevel",
+    "label": "Add column spiceLevel to Dish",
+    "summary": "Adds column spiceLevel to table Dish",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Dish"
+      }
+    },
+    "operationClass": "additive",
+    "precheck": [
+      {
+        "description": "ensure column \"spiceLevel\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Dish",
+          "spiceLevel"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"spiceLevel\" on \"Dish\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"spiceLevel\"",
+        "sql": "ALTER TABLE \"public\".\"Dish\" ADD COLUMN \"spiceLevel\" int4 DEFAULT (0) NOT NULL"
+      },
+      {
+        "description": "drop temporary default from column \"spiceLevel\"",
+        "sql": "ALTER TABLE \"public\".\"Dish\" ALTER COLUMN \"spiceLevel\" DROP DEFAULT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"spiceLevel\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Dish",
+          "spiceLevel"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"spiceLevel\" on \"Dish\""
+        }
+      },
+      {
+        "description": "verify column \"spiceLevel\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Dish",
+          "spiceLevel",
+          "NO"
+        ]
+      },
+      {
+        "description": "verify column \"spiceLevel\" has no default after temporary default removal",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"column_default\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "public",
+          "Dish",
+          "spiceLevel"
+        ]
+      },
+      {
+        "description": "verify column \"spiceLevel\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Dish",
+          "spiceLevel",
+          "integer"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.Dish.vegType",
+    "label": "Add column vegType to Dish",
+    "summary": "Adds column vegType to table Dish",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Dish"
+      }
+    },
+    "operationClass": "additive",
+    "precheck": [
+      {
+        "description": "ensure column \"vegType\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Dish",
+          "vegType"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"vegType\" on \"Dish\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"vegType\"",
+        "sql": "ALTER TABLE \"public\".\"Dish\" ADD COLUMN \"vegType\" text DEFAULT ('') NOT NULL"
+      },
+      {
+        "description": "drop temporary default from column \"vegType\"",
+        "sql": "ALTER TABLE \"public\".\"Dish\" ALTER COLUMN \"vegType\" DROP DEFAULT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"vegType\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Dish",
+          "vegType"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"vegType\" on \"Dish\""
+        }
+      },
+      {
+        "description": "verify column \"vegType\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Dish",
+          "vegType",
+          "NO"
+        ]
+      },
+      {
+        "description": "verify column \"vegType\" has no default after temporary default removal",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"column_default\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "public",
+          "Dish",
+          "vegType"
+        ]
+      },
+      {
+        "description": "verify column \"vegType\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Dish",
+          "vegType",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.Restaurant.lat",
+    "label": "Add column lat to Restaurant",
+    "summary": "Adds column lat to table Restaurant",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Restaurant"
+      }
+    },
+    "operationClass": "additive",
+    "precheck": [
+      {
+        "description": "ensure column \"lat\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "lat"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"lat\" on \"Restaurant\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"lat\"",
+        "sql": "ALTER TABLE \"public\".\"Restaurant\" ADD COLUMN \"lat\" float8 DEFAULT (0) NOT NULL"
+      },
+      {
+        "description": "drop temporary default from column \"lat\"",
+        "sql": "ALTER TABLE \"public\".\"Restaurant\" ALTER COLUMN \"lat\" DROP DEFAULT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"lat\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "lat"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"lat\" on \"Restaurant\""
+        }
+      },
+      {
+        "description": "verify column \"lat\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "lat",
+          "NO"
+        ]
+      },
+      {
+        "description": "verify column \"lat\" has no default after temporary default removal",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"column_default\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "lat"
+        ]
+      },
+      {
+        "description": "verify column \"lat\" has type \"double precision\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "lat",
+          "double precision"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.Restaurant.lng",
+    "label": "Add column lng to Restaurant",
+    "summary": "Adds column lng to table Restaurant",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Restaurant"
+      }
+    },
+    "operationClass": "additive",
+    "precheck": [
+      {
+        "description": "ensure column \"lng\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "lng"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"lng\" on \"Restaurant\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"lng\"",
+        "sql": "ALTER TABLE \"public\".\"Restaurant\" ADD COLUMN \"lng\" float8 DEFAULT (0) NOT NULL"
+      },
+      {
+        "description": "drop temporary default from column \"lng\"",
+        "sql": "ALTER TABLE \"public\".\"Restaurant\" ALTER COLUMN \"lng\" DROP DEFAULT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"lng\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "lng"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"lng\" on \"Restaurant\""
+        }
+      },
+      {
+        "description": "verify column \"lng\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "lng",
+          "NO"
+        ]
+      },
+      {
+        "description": "verify column \"lng\" has no default after temporary default removal",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"column_default\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "lng"
+        ]
+      },
+      {
+        "description": "verify column \"lng\" has type \"double precision\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "lng",
+          "double precision"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.Restaurant.openHours",
+    "label": "Add column openHours to Restaurant",
+    "summary": "Adds column openHours to table Restaurant",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Restaurant"
+      }
+    },
+    "operationClass": "additive",
+    "precheck": [
+      {
+        "description": "ensure column \"openHours\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "openHours"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"openHours\" on \"Restaurant\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"openHours\"",
+        "sql": "ALTER TABLE \"public\".\"Restaurant\" ADD COLUMN \"openHours\" text DEFAULT ('') NOT NULL"
+      },
+      {
+        "description": "drop temporary default from column \"openHours\"",
+        "sql": "ALTER TABLE \"public\".\"Restaurant\" ALTER COLUMN \"openHours\" DROP DEFAULT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"openHours\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "openHours"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"openHours\" on \"Restaurant\""
+        }
+      },
+      {
+        "description": "verify column \"openHours\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "openHours",
+          "NO"
+        ]
+      },
+      {
+        "description": "verify column \"openHours\" has no default after temporary default removal",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"column_default\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "openHours"
+        ]
+      },
+      {
+        "description": "verify column \"openHours\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "openHours",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.Restaurant.priceBand",
+    "label": "Add column priceBand to Restaurant",
+    "summary": "Adds column priceBand to table Restaurant",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Restaurant"
+      }
+    },
+    "operationClass": "additive",
+    "precheck": [
+      {
+        "description": "ensure column \"priceBand\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "priceBand"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"priceBand\" on \"Restaurant\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"priceBand\"",
+        "sql": "ALTER TABLE \"public\".\"Restaurant\" ADD COLUMN \"priceBand\" int4 DEFAULT (0) NOT NULL"
+      },
+      {
+        "description": "drop temporary default from column \"priceBand\"",
+        "sql": "ALTER TABLE \"public\".\"Restaurant\" ALTER COLUMN \"priceBand\" DROP DEFAULT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"priceBand\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "priceBand"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"priceBand\" on \"Restaurant\""
+        }
+      },
+      {
+        "description": "verify column \"priceBand\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "priceBand",
+          "NO"
+        ]
+      },
+      {
+        "description": "verify column \"priceBand\" has no default after temporary default removal",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"column_default\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "priceBand"
+        ]
+      },
+      {
+        "description": "verify column \"priceBand\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Restaurant",
+          "priceBand",
+          "integer"
+        ]
+      }
+    ]
+  }
+]

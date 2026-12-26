@@ -1,0 +1,138 @@
+
+ // use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  tokenHash String   @unique
+  diet      String?
+  allergens String[]
+  city      String
+  budget    Float
+
+  carts     Cart[]
+  orders    Order[]
+
+  createdAt DateTime @default(now()) @onCreate(now())
+  updatedAt DateTime @default(now()) @onCreate(now()) @onUpdate(now())
+}
+
+model Restaurant {
+  id             String   @id
+  name           String
+  cuisine        String
+  city           String
+  address        String?
+  rating         Float    @default(0)
+  priceForTwo    Float    @default(0)
+  deliveryEtaMin Int      @default(30)
+  isOpen         Boolean  @default(true)
+
+  description    String?
+  lat            Float
+  lng            Float
+  openHours      String
+  priceBand      Int
+
+  dishes         Dish[]
+  carts          Cart[]
+  orders         Order[]
+
+  createdAt DateTime @default(now()) @onCreate(now())
+  updatedAt DateTime @default(now()) @onCreate(now()) @onUpdate(now())
+
+  @@index([city])
+}
+
+model Dish {
+  id            String   @id
+  restaurantId  String
+  name          String
+  description   String?
+  category      String
+  price         Float
+  isVeg         Boolean  @default(true)
+  allergens     String[]
+  dietaryTags   String[]
+  isAvailable   Boolean  @default(true)
+  vegType       String
+  jainFriendly  Boolean
+  spiceLevel    Int
+  prepMinutes   Int
+  rating        Float    @default(0)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  createdAt DateTime @default(now()) @onCreate(now())
+  updatedAt DateTime @default(now()) @onCreate(now()) @onUpdate(now())
+
+  @@index([restaurantId])
+  @@index([name])
+}
+
+model Cart {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  restaurantId String
+  status       String   @default("ACTIVE")
+
+  user       User       @relation(fields: [userId], references: [id])
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  items      CartItem[]
+
+  createdAt DateTime @default(now()) @onCreate(now())
+  updatedAt DateTime @default(now()) @onCreate(now()) @onUpdate(now())
+
+  @@index([userId, status])
+}
+
+model CartItem {
+  id       Int    @id @default(autoincrement())
+  cartId   Int
+  dishId   String
+  quantity Int    @default(1)
+
+  cart Cart @relation(fields: [cartId], references: [id])
+  dish Dish @relation(fields: [dishId], references: [id])
+
+  @@unique([cartId, dishId])
+}
+
+model Order {
+  id              Int      @id @default(autoincrement())
+  userId          Int
+  restaurantId    String
+  status          String   @default("PLACED")
+  totalAmount     Float
+  deliveryAddress String
+  etaMin          Int
+  confirmationId  String   @unique
+
+  user       User       @relation(fields: [userId], references: [id])
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  items      OrderItem[]
+
+  createdAt DateTime @default(now()) @onCreate(now())
+  updatedAt DateTime @default(now()) @onCreate(now()) @onUpdate(now())
+
+  @@index([userId])
+  @@index([status])
+}
+
+model OrderItem {
+  id        Int    @id @default(autoincrement())
+  orderId   Int
+  dishId    String
+  dishName  String
+  unitPrice Float
+  quantity  Int
+
+  order Order @relation(fields: [orderId], references: [id])
+  dish  Dish  @relation(fields: [dishId], references: [id])
+}
