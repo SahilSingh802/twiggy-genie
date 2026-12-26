@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
-    "start": "node dist/server.js",
+    "start": "node dist/src/server.js",
     "test": "node --import tsx --test src/domain/commerce.test.ts src/domain/safety.test.ts src/services/cart.test.ts src/services/orders.test.ts src/middleware/auth.test.ts src/routes/session.test.ts src/routes/evaluation.test.ts src/routes/agent.test.ts src/routes/orders.test.ts src/routes/mcp.test.ts src/agent/conversation.test.ts src/evaluation/runner.test.ts",
     "typecheck": "tsc --noEmit",
     "contract:emit": "prisma contract emit",
