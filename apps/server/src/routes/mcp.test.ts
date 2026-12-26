@@ -34,6 +34,7 @@ test('remote MCP authenticates and exposes exactly eight scoped commerce tools',
   ]);
   const calls: Array<{ name: string; arguments: unknown[] }> = [];
   let placeOrderCalls = 0;
+  const confirmationValues: boolean[] = [];
 
   const services: McpCommerceServices = {
     async listRestaurants(filters) {
@@ -49,6 +50,13 @@ test('remote MCP authenticates and exposes exactly eight scoped commerce tools',
         name: 'add_to_cart',
         arguments: [userId, restaurantId, dishId, quantity],
       });
+      if (dishId === 'D0002') {
+        throw new ApiError(
+          409,
+          'ALLERGEN_RESTRICTED',
+          'This dish contains an allergen declared in your profile.',
+        );
+      }
       return { ownerUserId: userId, restaurantId, dishId, quantity };
     },
     async getCart(userId) {
@@ -59,9 +67,13 @@ test('remote MCP authenticates and exposes exactly eight scoped commerce tools',
       calls.push({ name: 'preview_order', arguments: [userId] });
       return { ownerUserId: userId, total: 125 };
     },
-    async placeOrder(userId, deliveryAddress) {
+    async placeOrder(userId, deliveryAddress, confirm) {
       placeOrderCalls += 1;
-      calls.push({ name: 'place_order', arguments: [userId, deliveryAddress] });
+      confirmationValues.push(confirm);
+      calls.push({
+        name: 'place_order',
+        arguments: [userId, deliveryAddress, confirm],
+      });
       return { ownerUserId: userId, status: 'PLACED', deliveryAddress };
     },
     async getOrder(userId, orderId) {
@@ -229,6 +241,7 @@ test('remote MCP authenticates and exposes exactly eight scoped commerce tools',
             values[0] === 71,
         ),
       );
+      assert.deepEqual(confirmationValues, [true]);
     });
 
     await context.test('invalid arguments and spoofed user IDs never reach services', async () => {
@@ -252,6 +265,14 @@ test('remote MCP authenticates and exposes exactly eight scoped commerce tools',
             deliveryAddress: '42 Main Street, Bengaluru',
           },
         },
+        {
+          name: 'place_order',
+          arguments: {
+            confirm: true,
+            deliveryAddress: '42 Main Street, Bengaluru',
+            userId: 82,
+          },
+        },
         { name: 'track_order', arguments: { orderId: 0 } },
         { name: 'cancel_order', arguments: { orderId: 701, userId: 82 } },
       ];
@@ -270,6 +291,18 @@ test('remote MCP authenticates and exposes exactly eight scoped commerce tools',
       }
       assert.equal(calls.length, callCount);
       assert.equal(placeOrderCalls, 1);
+
+      const blocked = await ownerClient.callTool({
+        name: 'add_to_cart',
+        arguments: { restaurantId: 'R001', dishId: 'D0002', quantity: 1 },
+      });
+      assert.equal(blocked.isError, true);
+      assert.deepEqual(blocked.structuredContent, {
+        error: {
+          code: 'ALLERGEN_RESTRICTED',
+          message: 'This dish contains an allergen declared in your profile.',
+        },
+      });
     });
 
     await context.test('unconfirmed and omitted order confirmation are rejected', async () => {

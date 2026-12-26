@@ -4,6 +4,12 @@ import {
   assertCartRestaurant,
   calculateOrderPreview,
 } from '../domain/commerce.js';
+import {
+  assertDishAllowedForProfile,
+  calculateSafeOrderPreview,
+  normalizeSafetyProfile,
+  type NormalizedSafetyProfile,
+} from '../domain/safety.js';
 import { db } from '../prisma/db.js';
 
 const ACTIVE = 'ACTIVE';
@@ -35,14 +41,23 @@ async function getCartWithRelations(cartId: number) {
 async function lockUser(
   tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
   userId: number,
-): Promise<void> {
+): Promise<{ diet: string | null; allergens: readonly string[] }> {
   const user = await tx.orm.public.User
     .where({ id: userId })
     .forUpdate()
-    .select('id')
     .first();
   if (!user) {
     throw new ApiError(401, 'UNAUTHORIZED', 'Authenticated user no longer exists.');
+  }
+  return { diet: user.diet, allergens: user.allergens };
+}
+
+function assertItemsAllowed(
+  profile: NormalizedSafetyProfile,
+  items: readonly { dish: unknown }[],
+): void {
+  for (const item of items) {
+    assertDishAllowedForProfile(profile, item.dish);
   }
 }
 
@@ -97,7 +112,7 @@ export async function addCartItem(
   quantity: number,
 ) {
   await db.transaction(async (tx) => {
-    await lockUser(tx, userId);
+    const safetyProfile = normalizeSafetyProfile(await lockUser(tx, userId));
 
     const restaurant = await tx.orm.public.Restaurant.where({ id: restaurantId }).first();
     if (!restaurant) {
@@ -134,10 +149,45 @@ export async function addCartItem(
     }
 
     const activeCart = cartIds[0];
-    let cartId = activeCart?.id;
     if (activeCart) {
       assertCartRestaurant(activeCart.restaurantId, restaurant.id);
-    } else {
+    }
+
+    const populatedCart = activeCart
+      ? await tx.orm.public.Cart
+          .where({ id: activeCart.id })
+          .include('restaurant')
+          .include('items', (items) => items.include('dish'))
+          .first()
+      : null;
+    if (activeCart && !populatedCart) {
+      throw new ApiError(404, 'CART_NOT_FOUND', 'Active cart not found.');
+    }
+    const cartItems = populatedCart?.items ?? [];
+    assertItemsAllowed(safetyProfile, cartItems);
+    assertDishAllowedForProfile(safetyProfile, dish);
+
+    const existingItem = cartItems.find((item) => item.dishId === dish.id);
+    const next = addQuantity(existingItem?.quantity ?? 0, quantity);
+
+    const previewItems = cartItems.map((item) => ({
+      dishId: item.dish.id,
+      dishName: item.dish.name,
+      unitPrice: item.dish.price,
+      quantity: item.id === existingItem?.id ? next : item.quantity,
+    }));
+    if (!existingItem) {
+      previewItems.push({
+        dishId: dish.id,
+        dishName: dish.name,
+        unitPrice: dish.price,
+        quantity: next,
+      });
+    }
+    calculateSafeOrderPreview(previewItems, restaurant.deliveryEtaMin);
+
+    let cartId = activeCart?.id;
+    if (cartId === undefined) {
       const cart = await tx.orm.public.Cart.create({
         userId,
         restaurantId: restaurant.id,
@@ -146,14 +196,6 @@ export async function addCartItem(
       cartId = cart.id;
     }
 
-    if (cartId === undefined) {
-      throw new ApiError(500, 'CART_CREATION_FAILED', 'Could not create the cart.');
-    }
-
-    const existingItem = await tx.orm.public.CartItem
-      .where({ cartId, dishId: dish.id })
-      .first();
-    const next = addQuantity(existingItem?.quantity ?? 0, quantity);
     if (existingItem) {
       await tx.orm.public.CartItem
         .where({ id: existingItem.id })
@@ -176,21 +218,40 @@ export async function updateCartItem(
   quantity: number,
 ) {
   await db.transaction(async (tx) => {
-    await lockUser(tx, userId);
+    const safetyProfile = normalizeSafetyProfile(await lockUser(tx, userId));
     const item = await tx.orm.public.CartItem.where({ id: itemId }).first();
     if (!item) {
       throw new ApiError(404, 'CART_ITEM_NOT_FOUND', 'Cart item not found.');
     }
     const cart = await tx.orm.public.Cart
       .where({ id: item.cartId, userId, status: ACTIVE })
+      .include('restaurant')
+      .include('items', (items) => items.include('dish'))
       .first();
     if (!cart) {
       throw new ApiError(404, 'CART_ITEM_NOT_FOUND', 'Cart item not found.');
     }
 
+    const cartItem = cart.items.find((candidate) => candidate.id === item.id);
+    if (!cartItem) {
+      throw new ApiError(404, 'CART_ITEM_NOT_FOUND', 'Cart item not found.');
+    }
+    assertItemsAllowed(safetyProfile, cart.items);
+    const next = addQuantity(0, quantity);
+    const previewItems = cart.items.map((candidate) => ({
+      dishId: candidate.dish.id,
+      dishName: candidate.dish.name,
+      unitPrice: candidate.dish.price,
+      quantity: candidate.id === cartItem.id ? next : candidate.quantity,
+    }));
+    calculateSafeOrderPreview(
+      previewItems,
+      cart.restaurant.deliveryEtaMin,
+    );
+
     await tx.orm.public.CartItem
       .where({ id: item.id })
-      .updateFirst({ quantity });
+      .updateFirst({ quantity: next });
   });
 
   return getCart(userId);

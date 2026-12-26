@@ -17,7 +17,11 @@ orderRouter.post('/', async (request, response) => {
   const body = confirmationSchema.parse(request.body);
   return sendSuccess(
     response,
-    await placeOrder(authenticatedUserId(request), body.deliveryAddress),
+    await placeOrder(
+      authenticatedUserId(request),
+      body.deliveryAddress,
+      body.confirm,
+    ),
     201,
   );
 });

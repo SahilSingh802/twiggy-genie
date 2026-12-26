@@ -27,7 +27,11 @@ export interface McpCommerceServices {
   ): Promise<unknown>;
   getCart(userId: number): Promise<unknown>;
   previewOrder(userId: number): Promise<unknown>;
-  placeOrder(userId: number, deliveryAddress: string): Promise<unknown>;
+  placeOrder(
+    userId: number,
+    deliveryAddress: string,
+    confirm: boolean,
+  ): Promise<unknown>;
   getOrder(userId: number, orderId: number): Promise<unknown>;
   cancelOrder(userId: number, orderId: number): Promise<unknown>;
 }
@@ -205,8 +209,10 @@ export function createMcpServer(
       description: 'Place the authenticated user’s order only after explicit confirmation.',
       inputSchema: confirmationSchema,
     },
-    async ({ deliveryAddress }) =>
-      executeTool(() => services.placeOrder(userId, deliveryAddress)),
+    async ({ confirm, deliveryAddress }) =>
+      executeTool(() =>
+        services.placeOrder(userId, deliveryAddress, confirm),
+      ),
   );
 
   server.registerTool(

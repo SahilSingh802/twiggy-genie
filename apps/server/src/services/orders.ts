@@ -3,8 +3,13 @@ import { ApiError } from '../domain/api-error.js';
 import {
   assertCartCanBeOrdered,
   assertOrderCanBeCancelled,
-  calculateOrderPreview,
 } from '../domain/commerce.js';
+import {
+  assertDishAllowedForProfile,
+  calculateSafeOrderPreview,
+  normalizeSafetyProfile,
+  type NormalizedSafetyProfile,
+} from '../domain/safety.js';
 import { db } from '../prisma/db.js';
 
 const ACTIVE = 'ACTIVE';
@@ -12,18 +17,39 @@ const ACTIVE = 'ACTIVE';
 async function lockUser(
   tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
   userId: number,
-): Promise<void> {
+): Promise<{ diet: string | null; allergens: readonly string[] }> {
   const user = await tx.orm.public.User
     .where({ id: userId })
     .forUpdate()
-    .select('id')
     .first();
   if (!user) {
     throw new ApiError(401, 'UNAUTHORIZED', 'Authenticated user no longer exists.');
   }
+  return { diet: user.diet, allergens: user.allergens };
+}
+
+async function getSafetyProfile(userId: number): Promise<NormalizedSafetyProfile> {
+  const user = await db.orm.public.User.where({ id: userId }).first();
+  if (!user) {
+    throw new ApiError(401, 'UNAUTHORIZED', 'Authenticated user no longer exists.');
+  }
+  return normalizeSafetyProfile({
+    diet: user.diet,
+    allergens: user.allergens,
+  });
+}
+
+function assertItemsAllowed(
+  profile: NormalizedSafetyProfile,
+  items: readonly { dish: unknown }[],
+): void {
+  for (const item of items) {
+    assertDishAllowedForProfile(profile, item.dish);
+  }
 }
 
 async function getOrderableCart(userId: number) {
+  const safetyProfile = await getSafetyProfile(userId);
   const carts = await db.orm.public.Cart
     .where({ userId, status: ACTIVE })
     .all();
@@ -51,11 +77,12 @@ async function getOrderableCart(userId: number) {
     populatedCart.restaurant.isOpen,
     populatedCart.items.map((item) => ({ dishAvailable: item.dish.isAvailable })),
   );
+  assertItemsAllowed(safetyProfile, populatedCart.items);
   return populatedCart;
 }
 
 function createPreview(cart: Awaited<ReturnType<typeof getOrderableCart>>) {
-  return calculateOrderPreview(
+  return calculateSafeOrderPreview(
     cart.items.map((item) => ({
       dishId: item.dish.id,
       dishName: item.dish.name,
@@ -68,16 +95,29 @@ function createPreview(cart: Awaited<ReturnType<typeof getOrderableCart>>) {
 
 export async function previewOrder(userId: number) {
   const cart = await getOrderableCart(userId);
+  const preview = createPreview(cart);
   return {
     restaurantId: cart.restaurantId,
     restaurantName: cart.restaurant.name,
-    ...createPreview(cart),
+    ...preview,
   };
 }
 
-export async function placeOrder(userId: number, deliveryAddress: string) {
+export async function placeOrder(
+  userId: number,
+  deliveryAddress: string,
+  confirm: boolean,
+) {
+  if (confirm !== true) {
+    throw new ApiError(
+      400,
+      'ORDER_CONFIRMATION_REQUIRED',
+      'Explicit confirmation is required before placing an order.',
+    );
+  }
+
   const orderId = await db.transaction(async (tx) => {
-    await lockUser(tx, userId);
+    const safetyProfile = normalizeSafetyProfile(await lockUser(tx, userId));
 
     const carts = await tx.orm.public.Cart
       .where({ userId, status: ACTIVE })
@@ -107,7 +147,8 @@ export async function placeOrder(userId: number, deliveryAddress: string) {
       cart.restaurant.isOpen,
       cart.items.map((item) => ({ dishAvailable: item.dish.isAvailable })),
     );
-    const preview = calculateOrderPreview(
+    assertItemsAllowed(safetyProfile, cart.items);
+    const preview = calculateSafeOrderPreview(
       cart.items.map((item) => ({
         dishId: item.dish.id,
         dishName: item.dish.name,
