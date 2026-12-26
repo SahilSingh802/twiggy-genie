@@ -4,6 +4,7 @@ import {
   mcpToTool,
   type Content,
   type GenerateContentConfig,
+  type GenerateContentResponse,
 } from '@google/genai';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -28,7 +29,12 @@ export interface AgentActivity {
 }
 
 export interface AgentChat {
-  sendMessageStream(params: { message: string }): Promise<AsyncIterable<{ text?: string }>>;
+  sendMessageStream(params: { message: string }): Promise<
+    AsyncIterable<{
+      text?: string;
+      candidates?: GenerateContentResponse['candidates'];
+    }>
+  >;
   getHistory(curated?: boolean): Content[];
 }
 
@@ -115,8 +121,8 @@ function confirmationRequiredResult() {
 function configuredMcpUrl(explicitUrl?: string): URL {
   const url = new URL(
     explicitUrl ??
-      process.env['MCP_SERVER_URL'] ??
-      `http://127.0.0.1:${process.env['PORT'] ?? '3000'}/mcp`,
+    process.env['MCP_SERVER_URL'] ??
+    `http://127.0.0.1:${process.env['PORT'] ?? '3000'}/mcp`,
   );
   const isLoopback =
     url.hostname === 'localhost' ||
@@ -184,9 +190,9 @@ export class AgentConversationService {
             headers: { authorization: `Bearer ${turn.token}` },
             signal: turn.signal
               ? AbortSignal.any([
-                  turn.signal,
-                  AbortSignal.timeout(conversationTimeoutMs),
-                ])
+                turn.signal,
+                AbortSignal.timeout(conversationTimeoutMs),
+              ])
               : AbortSignal.timeout(conversationTimeoutMs),
           },
         },
@@ -206,7 +212,15 @@ export class AgentConversationService {
       });
       const chunks = await chat.sendMessageStream({ message: turn.message });
       for await (const chunk of chunks) {
-        if (chunk.text) turn.emitText(chunk.text);
+        const parts = chunk.candidates?.flatMap(
+          (candidate) => candidate.content?.parts ?? [],
+        ) ?? [];
+
+        for (const part of parts) {
+          if (typeof part.text === 'string' && part.text.length > 0) {
+            turn.emitText(part.text);
+          }
+        }
       }
       state.history = chat.getHistory(true);
       state.updatedAt = this.now();
