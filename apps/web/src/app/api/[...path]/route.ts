@@ -35,7 +35,7 @@ export async function POST(request: Request): Promise<Response> {
       cache: 'no-store',
       signal: AbortSignal.any([
         request.signal,
-        AbortSignal.timeout(65_000),
+        AbortSignal.timeout(150_000),
       ]),
     });
     const responseHeaders = new Headers();
