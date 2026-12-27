@@ -35,8 +35,17 @@ export function createAgentRouter(options: AgentRouterOptions = {}): Router {
     const input = messageSchema.parse(request.body);
     const conversationId = input.conversationId ?? randomUUID();
     const abortController = new AbortController();
-    request.once('aborted', () => abortController.abort());
+    request.once('aborted', () => {
+      console.error('AGENT DIAGNOSTIC: request aborted by client');
+      abortController.abort();
+    });
+
     response.once('close', () => {
+      console.error('AGENT DIAGNOSTIC: response closed', {
+        writableEnded: response.writableEnded,
+        destroyed: response.destroyed,
+      });
+
       if (!response.writableEnded) abortController.abort();
     });
 
