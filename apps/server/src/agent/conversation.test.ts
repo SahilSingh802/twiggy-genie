@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import express from 'express';
-import type { CallableTool, Content, FunctionCall, GenerateContentConfig } from '@google/genai';
+import {
+  GoogleGenAI,
+  type CallableTool,
+  type Content,
+  type FunctionCall,
+  type GenerateContentConfig,
+} from '@google/genai';
 import { test } from 'node:test';
 import { AgentConversationService, type AgentModel } from './conversation.js';
 import { createAuthenticate } from '../middleware/auth.js';
@@ -132,6 +138,23 @@ function createFakeModel(historyLengths: number[], fail = false): AgentModel {
       },
     },
   };
+}
+
+function geminiStreamResponse(
+  part: Record<string, unknown>,
+): Response {
+  return new Response(
+    `data: ${JSON.stringify({
+      candidates: [{
+        content: { role: 'model', parts: [part] },
+        finishReason: 'STOP',
+      }],
+    })}\n\n`,
+    {
+      status: 200,
+      headers: { 'content-type': 'text/event-stream' },
+    },
+  );
 }
 
 async function withMcpServer(
@@ -392,5 +415,234 @@ test('conversation history is isolated by authenticated user and Gemini errors p
       }),
       /Simulated Gemini failure/,
     );
+  });
+});
+
+test('Gemini retries only 429 and 503 HTTP responses', async () => {
+  for (const retryableStatus of [429, 503]) {
+    await withMcpServer(async (mcpUrl) => {
+      let requestCount = 0;
+      const agent = new AgentConversationService({
+        apiKey: 'test-key',
+        model: 'fake-model',
+        mcpUrl,
+        createModel: (apiKey, httpOptions) => new GoogleGenAI({
+          apiKey,
+          httpOptions: {
+            ...httpOptions,
+            fetch: async () => {
+              requestCount += 1;
+              return requestCount === 1
+                ? new Response(
+                  JSON.stringify({
+                    error: {
+                      code: retryableStatus,
+                      message: 'Temporary test failure.',
+                    },
+                  }),
+                  {
+                    status: retryableStatus,
+                    headers: { 'content-type': 'application/json' },
+                  },
+                )
+                : geminiStreamResponse({ text: 'Search complete.' });
+            },
+          },
+        }),
+      });
+
+      await agent.sendMessage({
+        userId: 71,
+        token: tokenA,
+        conversationId: `retry-${retryableStatus}`,
+        message: 'Search for a restaurant.',
+        emitText: () => undefined,
+        emitActivity: () => undefined,
+      });
+
+      assert.equal(requestCount, 2);
+    });
+  }
+});
+
+test('Gemini retry stops after two retries and does not retry permanent errors', async () => {
+  await withMcpServer(async (mcpUrl) => {
+    let retryableRequestCount = 0;
+    const retryingAgent = new AgentConversationService({
+      apiKey: 'test-key',
+      model: 'fake-model',
+      mcpUrl,
+      createModel: (apiKey, httpOptions) => new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          ...httpOptions,
+          fetch: async () => {
+            retryableRequestCount += 1;
+            return new Response(
+              JSON.stringify({
+                error: { code: 503, message: 'Temporary test failure.' },
+              }),
+              {
+                status: 503,
+                headers: { 'content-type': 'application/json' },
+              },
+            );
+          },
+        },
+      }),
+    });
+
+    await assert.rejects(
+      retryingAgent.sendMessage({
+        userId: 71,
+        token: tokenA,
+        conversationId: 'retry-exhausted',
+        message: 'Search for a restaurant.',
+        emitText: () => undefined,
+        emitActivity: () => undefined,
+      }),
+    );
+    assert.equal(retryableRequestCount, 3);
+
+    for (const permanentStatus of [400, 401]) {
+      let requestCount = 0;
+      const agent = new AgentConversationService({
+        apiKey: 'test-key',
+        model: 'fake-model',
+        mcpUrl,
+        createModel: (apiKey, httpOptions) => new GoogleGenAI({
+          apiKey,
+          httpOptions: {
+            ...httpOptions,
+            fetch: async () => {
+              requestCount += 1;
+              return new Response(
+                JSON.stringify({
+                  error: {
+                    code: permanentStatus,
+                    message: 'Permanent test failure.',
+                  },
+                }),
+                {
+                  status: permanentStatus,
+                  headers: { 'content-type': 'application/json' },
+                },
+              );
+            },
+          },
+        }),
+      });
+
+      await assert.rejects(
+        agent.sendMessage({
+          userId: 71,
+          token: tokenA,
+          conversationId: `permanent-${permanentStatus}`,
+          message: 'Search for a restaurant.',
+          emitText: () => undefined,
+          emitActivity: () => undefined,
+        }),
+      );
+      assert.equal(requestCount, 1);
+    }
+  });
+});
+
+test('Gemini retries after an MCP result without replaying the MCP tool', async () => {
+  await withMcpServer(async (mcpUrl, calls) => {
+    let requestCount = 0;
+    const agent = new AgentConversationService({
+      apiKey: 'test-key',
+      model: 'fake-model',
+      mcpUrl,
+      createModel: (apiKey, httpOptions) => new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          ...httpOptions,
+          fetch: async () => {
+            requestCount += 1;
+            if (requestCount === 1) {
+              return geminiStreamResponse({
+                functionCall: {
+                  name: 'search_restaurants',
+                  args: { city: 'Delhi' },
+                },
+              });
+            }
+            if (requestCount === 2) {
+              return new Response(
+                JSON.stringify({
+                  error: { code: 503, message: 'Temporary test failure.' },
+                }),
+                {
+                  status: 503,
+                  headers: { 'content-type': 'application/json' },
+                },
+              );
+            }
+            return geminiStreamResponse({ text: 'Here are restaurants.' });
+          },
+        },
+      }),
+    });
+
+    await agent.sendMessage({
+      userId: 71,
+      token: tokenA,
+      conversationId: 'tool-follow-up-retry',
+      message: 'Find restaurants in Delhi.',
+      emitText: () => undefined,
+      emitActivity: () => undefined,
+    });
+
+    assert.equal(requestCount, 3);
+    assert.equal(
+      calls.filter((call) => call.name === 'search_restaurants').length,
+      1,
+    );
+  });
+});
+
+test('caller abort prevents another Gemini retry attempt', async () => {
+  await withMcpServer(async (mcpUrl) => {
+    const controller = new AbortController();
+    let requestCount = 0;
+    const agent = new AgentConversationService({
+      apiKey: 'test-key',
+      model: 'fake-model',
+      mcpUrl,
+      createModel: (apiKey, httpOptions) => new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          ...httpOptions,
+          fetch: async () => {
+            requestCount += 1;
+            controller.abort();
+            return new Response(
+              JSON.stringify({
+                error: { code: 503, message: 'Temporary test failure.' },
+              }),
+              {
+                status: 503,
+                headers: { 'content-type': 'application/json' },
+              },
+            );
+          },
+        },
+      }),
+    });
+
+    await assert.rejects(
+      agent.sendMessage({
+        userId: 71,
+        token: tokenA,
+        conversationId: 'retry-aborted',
+        message: 'Search for a restaurant.',
+        signal: controller.signal,
+        emitText: () => undefined,
+        emitActivity: () => undefined,
+      }),
+    );
+    assert.equal(requestCount, 1);
   });
 });
