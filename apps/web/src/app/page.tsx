@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 
 interface Activity {
   toolName: string;
@@ -58,6 +58,7 @@ export default function Home() {
   const [message, setMessage] = useState("");
   const [conversationId, setConversationId] = useState<string>();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const submissionInFlight = useRef(false);
 
   function showAssistantError(assistantId: string, message: string) {
     setError(message);
@@ -100,6 +101,7 @@ export default function Home() {
 
   async function submitMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submissionInFlight.current) return;
     const currentMessage = message.trim();
     if (!currentMessage || busy) return;
 
@@ -110,16 +112,18 @@ export default function Home() {
       activities: [],
     };
     const assistantId = crypto.randomUUID();
-    setMessages((current) => [
-      ...current,
-      userMessage,
-      { id: assistantId, role: "assistant", text: "", activities: [] },
-    ]);
-    setMessage("");
-    setBusy(true);
-    setError("");
+    submissionInFlight.current = true;
 
     try {
+      setMessages((current) => [
+        ...current,
+        userMessage,
+        { id: assistantId, role: "assistant", text: "", activities: [] },
+      ]);
+      setMessage("");
+      setBusy(true);
+      setError("");
+
       const response = await fetch("/api/agent/messages", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -184,6 +188,7 @@ export default function Home() {
         caught instanceof Error ? caught.message : "The assistant request failed.",
       );
     } finally {
+      submissionInFlight.current = false;
       setBusy(false);
     }
   }
